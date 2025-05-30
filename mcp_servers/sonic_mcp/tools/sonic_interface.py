@@ -6,63 +6,59 @@ import urllib3
 
 urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
-def configure_interface_ip(
-    device_ip: str,
-    username: str,
-    password: str,
-    interface_name: str,
-    ip_prefix: str,
-    family: str = "IPv4",
-    scope: str = "global"
-) -> dict:
+
+def configure_interface_ip(device_ip: str, username: str, password: str, portname: str, ip_prefix: str) -> dict:
     """
-    Configure an IP address on a specified interface of a SONiC device via RESTCONF.
+    Configure an IP address on a SONiC interface using RESTCONF and INTERFACE_IPADDR_LIST.
 
     Parameters:
-    - device_ip: The management IP address of the SONiC device.
-    - username: Username for authentication.
-    - password: Password for authentication.
-    - interface_name: Name of the interface (e.g., 'Ethernet0').
-    - ip_prefix: IP address with prefix (e.g., '192.168.1.10/24').
-    - family: IP family ('IPv4' or 'IPv6').
-    - scope: Scope of the IP address ('global' or 'local').
+    - device_ip: Management IP of the SONiC device
+    - username: RESTCONF username
+    - password: RESTCONF password
+    - portname: Interface name (e.g., 'Ethernet0')
+    - ip_prefix: IP address with prefix (e.g., '10.10.10.200/24')
 
     Returns:
-    - A dictionary with the status and message of the operation.
+    - A dictionary with operation status and message
     """
-    url = f"https://{device_ip}/restconf/data/sonic-interface:sonic-interface/INTERFACE/INTERFACE_IPPREFIX_LIST"
+    url = f"https://{device_ip}/restconf/data/sonic-interface:sonic-interface/INTERFACE/INTERFACE_IPADDR_LIST"
     headers = {
         "Content-Type": "application/yang-data+json",
         "Accept": "application/yang-data+json"
     }
     payload = {
-        "sonic-interface:INTERFACE_IPPREFIX_LIST": [
+        "sonic-interface:INTERFACE_IPADDR_LIST": [
             {
-                "name": interface_name,
-                "ip-prefix": ip_prefix,
-                "family": family,
-                "scope": scope
+                "portname": portname,
+                "ip_prefix": ip_prefix
             }
         ]
     }
 
     try:
-        response = requests.patch(
+        response = requests.put(
             url,
-            json=payload,
             headers=headers,
+            json=payload,
             auth=HTTPBasicAuth(username, password),
-            verify=False  # Set to True if using valid SSL certificates
+            verify=False
         )
-
         if response.status_code in [200, 201, 204]:
-            return {"status": "success", "message": f"IP {ip_prefix} configured on {interface_name}."}
+            return {
+                "status": "success",
+                "message": f"IP {ip_prefix} configured on {portname}"
+            }
         else:
-            return {"status": "error", "message": f"Failed to configure IP. Status Code: {response.status_code}, Response: {response.text}"}
-
+            return {
+                "status": "error",
+                "message": f"Failed with code {response.status_code}, response: {response.text}"
+            }
     except requests.exceptions.RequestException as e:
-        return {"status": "error", "message": str(e)}
-
+        return {
+            "status": "error",
+            "message": f"Request failed: {str(e)}"
+        }
+    
 
 def get_interface_ip_addresses(device_ip: str, username: str, password: str) -> dict:
     """
